@@ -57,6 +57,7 @@ body.visitor .tools{margin-top:36px}
 .order-btn{background:var(--surface);border:1px solid var(--text);padding:6px 14px;font-size:14px;font-weight:500}
 .grid{margin-top:40px;display:grid;grid-template-columns:repeat(2,1fr);gap:40px 16px;align-items:start}
 .card figure{position:relative}
+.card.wide{grid-column:span 2}
 .card .photo-btn{position:relative;display:block;width:100%;background:var(--surface);padding:0;min-height:0}
 .card .photo-btn img{width:100%;height:auto}
 .deco-bar{position:absolute;top:-10px;left:0;width:50%;height:10px;background:var(--accent);z-index:1}
@@ -438,6 +439,16 @@ function render(){
   $("orderBtn").addEventListener("click", () => { orderNewest = !orderNewest; render(); });
   main.querySelectorAll("[data-open]").forEach((btn) => {
     btn.addEventListener("click", () => openLightbox(Number(btn.dataset.open)));
+  });
+  // Card se adapta à foto: larga ocupa a largura toda, em pé fica em metade.
+  main.querySelectorAll(".card img").forEach((img) => {
+    const adapt = () => {
+      if(img.naturalWidth > img.naturalHeight * 1.15){
+        img.closest(".card").classList.add("wide");
+      }
+    };
+    if(img.complete && img.naturalWidth) adapt();
+    else img.addEventListener("load", adapt, {once:true});
   });
 }
 function renderAuth(){
