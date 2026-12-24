@@ -57,11 +57,10 @@ body.visitor .tools{margin-top:36px}
 .order-btn{background:var(--surface);border:1px solid var(--text);padding:6px 14px;font-size:14px;font-weight:500}
 .grid{margin-top:40px;display:grid;grid-template-columns:repeat(2,1fr);gap:40px 16px;align-items:start}
 .card figure{position:relative}
-.card.wide{grid-column:span 2}
 .card .photo-btn{position:relative;display:block;width:100%;background:var(--surface);padding:0;min-height:0}
-.card .photo-btn img{width:100%;height:auto}
-.deco-bar{position:absolute;top:-10px;left:0;width:50%;height:10px;background:var(--accent);z-index:1}
-.deco-circle{position:absolute;top:-12px;right:-12px;width:28px;height:28px;border-radius:50%;background:var(--accent);z-index:1}
+.card .photo-btn img{display:block;width:100%;height:auto;object-fit:contain}
+.deco-bar{position:absolute;top:-18px;left:0;width:50%;height:10px;background:var(--accent);z-index:1;pointer-events:none}
+.deco-circle{position:absolute;top:-36px;right:0;width:28px;height:28px;border-radius:50%;background:var(--accent);z-index:1;pointer-events:none}
 figcaption{padding-top:10px}
 .num{font-family:var(--serif);font-size:14px;font-weight:900;color:var(--number)}
 .card-title{display:block;font-family:var(--serif);font-size:18px;font-weight:700;margin-top:2px}
@@ -222,9 +221,9 @@ const CFG = window.INSTANTES_CONFIG || {};
 const OWNER_EMAIL = "jeansacramentograciliano@gmail.com";
 const configured = Boolean(CFG.apiKey && CFG.projectId && !String(CFG.apiKey).includes("COLE_AQUI"));
 const SEED = [
-  {id:"seed-3",title:"",caption:"",createdAt:"2026-12-24T20:50:55.000Z",src:(window.INSTANTES_SEED_IMAGES||{})[3]||"",seed:true},
-  {id:"seed-2",title:"",caption:"",createdAt:"2026-12-24T20:11:27.195Z",src:(window.INSTANTES_SEED_IMAGES||{})[2]||"",seed:true},
-  {id:"seed-1",title:"",caption:"",createdAt:"2026-12-24T20:00:00.213Z",src:(window.INSTANTES_SEED_IMAGES||{})[1]||"",seed:true}
+  {id:"seed-3",title:"",caption:"",width:899,height:1600,createdAt:"2026-12-24T20:50:55.000Z",src:(window.INSTANTES_SEED_IMAGES||{})[3]||"",seed:true},
+  {id:"seed-2",title:"",caption:"",width:397,height:520,createdAt:"2026-12-24T20:11:27.195Z",src:(window.INSTANTES_SEED_IMAGES||{})[2]||"",seed:true},
+  {id:"seed-1",title:"",caption:"",width:828,height:436,createdAt:"2026-12-24T20:00:00.213Z",src:(window.INSTANTES_SEED_IMAGES||{})[1]||"",seed:true}
 ];
 let photos = [];
 let visible = [];
@@ -300,9 +299,11 @@ async function fsCall(path, options){
 function docToPhoto(doc){
   const f = doc.fields || {};
   const get = (k) => (f[k] && (f[k].stringValue ?? f[k].timestampValue)) || "";
+  const getNum = (k) => Number((f[k] && (f[k].integerValue ?? f[k].doubleValue)) || 0);
   return {
     id: doc.name.split("/").pop(),
     title: get("title"), caption: get("caption"),
+    width: getNum("width"), height: getNum("height"),
     createdAt: get("createdAt") || new Date().toISOString(),
     src: get("image"), seed:false
   };
@@ -330,6 +331,7 @@ async function importSeedsIfNeeded(){
       const dataUrl = await blobToDataUrl(blob);
       await fsCall("/photos", {method:"POST", auth:true, body:{fields:{
         title:{stringValue:""}, caption:{stringValue:""},
+        width:{integerValue:String(seed.width || 0)}, height:{integerValue:String(seed.height || 0)},
         createdAt:{timestampValue:seed.createdAt}, image:{stringValue:dataUrl}
       }}});
     }
@@ -355,18 +357,19 @@ async function compressImage(file){
       i.onerror = reject;
       i.src = url;
     });
-    let maxSide = 1600, quality = 0.82, dataUrl = "";
+    let maxSide = 1600, quality = 0.82, dataUrl = "", outW = img.naturalWidth, outH = img.naturalHeight;
     for(let attempt = 0; attempt < 8; attempt++){
       const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      outW = canvas.width; outH = canvas.height;
       canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
       dataUrl = canvas.toDataURL("image/jpeg", quality);
       if(dataUrl.length < 880000) break;
       if(quality > 0.55) quality -= 0.09; else maxSide = Math.round(maxSide * 0.8);
     }
-    return dataUrl;
+    return {dataUrl, width:outW, height:outH};
   }finally{ URL.revokeObjectURL(url); }
 }
 
@@ -416,7 +419,8 @@ function render(){
       html +=
         '<article class="card"><figure>' +
           '<button class="photo-btn" type="button" data-open="' + i + '" aria-label="Abrir foto' + (p.title ? ": " + esc(p.title) : "") + '">' +
-            deco + '<img src="' + esc(p.src) + '" alt="' + esc(p.title || "Fotografia de Jean Graciliano") + '" loading="lazy">' +
+            deco + '<img src="' + esc(p.src) + '" alt="' + esc(p.title || "Fotografia de Jean Graciliano") + '" loading="lazy"' +
+              (p.width && p.height ? ' width="' + p.width + '" height="' + p.height + '" style="aspect-ratio:' + p.width + '/' + p.height + '"' : '') + '>' +
           '</button>' +
           '<figcaption><span class="num">' + String(i + 1).padStart(2, "0") + '</span>' +
             (p.title ? '<span class="card-title">' + esc(p.title) + '</span>' : '') +
@@ -440,16 +444,6 @@ function render(){
   $("orderBtn").addEventListener("click", () => { orderNewest = !orderNewest; render(); });
   main.querySelectorAll("[data-open]").forEach((btn) => {
     btn.addEventListener("click", () => openLightbox(Number(btn.dataset.open)));
-  });
-  // Card se adapta à foto: larga ocupa a largura toda, em pé fica em metade.
-  main.querySelectorAll(".card img").forEach((img) => {
-    const adapt = () => {
-      if(img.naturalWidth > img.naturalHeight * 1.15){
-        img.closest(".card").classList.add("wide");
-      }
-    };
-    if(img.complete && img.naturalWidth) adapt();
-    else img.addEventListener("load", adapt, {once:true});
   });
 }
 function renderAuth(){
@@ -600,11 +594,12 @@ async function uploadFiles(fileList){
     await ensureToken();
     for(const file of files){
       label.textContent = files.length === 1 ? "Enviando foto…" : "Enviando foto " + (done + 1) + " de " + files.length + "…";
-      const dataUrl = await compressImage(file);
+      const compressed = await compressImage(file);
       await fsCall("/photos", {method:"POST", auth:true, body:{fields:{
         title:{stringValue:""}, caption:{stringValue:""},
+        width:{integerValue:String(compressed.width)}, height:{integerValue:String(compressed.height)},
         createdAt:{timestampValue:new Date().toISOString()},
-        image:{stringValue:dataUrl}
+        image:{stringValue:compressed.dataUrl}
       }}});
       done++;
     }
