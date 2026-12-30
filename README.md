@@ -1,6 +1,6 @@
 # Instantes
 
-Site de fotografias do Jean Graciliano. v1.1: login obrigatório + assinatura R$ 5/mês pra ver a galeria; só o Jean
+Site de fotografias do Jean Graciliano. Público vê a galeria; só o Jean
 publica/edita/apaga (login e-mail/senha, escrita travada nas regras do
 Firestore no e-mail verificado dele).
 
